@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: lakefs-postgres
+    env_file:
+      - .env
+    ports:
+      - "5435:5432"
+    volumes:
+      - lakefs_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    container_name: lakefs-minio
+    env_file:
+      - .env
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    command: server /data --console-address ":9001"
+    volumes:
+      - lakefs_minio_data:/data
+
+  lakefs:
+    image: treeverse/lakefs:latest
+    container_name: lakefs-server
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    ports:
+      - "8001:8000"
+
+volumes:
+  lakefs_pg_data:
+  lakefs_minio_data:
